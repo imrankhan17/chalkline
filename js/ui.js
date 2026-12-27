@@ -10,6 +10,7 @@ const NS = 'http://www.w3.org/2000/svg';
 export const svg = (tag, a = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); e.append(...kids); return e; };
 const PATHS = {
   train: 'M4 17 20 7M7 20l-3-6M20 10l-3-6', diary: 'M6 4h12v16H6zM9 9h6M9 13h4', lifts: 'M4 19V9M10 19V5M16 19v-7M22 19H2', body: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 12l3-4',
+  order: 'M8 19V5M4.5 8.5 8 5l3.5 3.5M16 5v14M12.5 15.5 16 19l3.5-3.5', grip: 'M5 9h14M5 15h14',
   gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5', close: 'M6 6l12 12M18 6 6 18', back: 'M14 5l-7 7 7 7', next: 'M10 5l7 7-7 7', down: 'M5 9l7 7 7-7', tick: 'M5 13l4.5 4.5L19 7', plus: 'M12 5v14M5 12h14', more: 'M5 12h.01M12 12h.01M19 12h.01', search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 20 20', erase: 'M9 6h11v12H9l-6-6zM12 10l4 4M16 10l-4 4'
 };
 export const icon = (name, size = 22) => svg('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': name === 'more' ? 3.2 : 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, svg('path', { d: PATHS[name] }));

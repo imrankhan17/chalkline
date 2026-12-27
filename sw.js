@@ -1,4 +1,4 @@
-const VERSION = 'chalkline-e648f26323';
+const VERSION = 'chalkline-f9f24722c8';
 const FILES = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   ...['main', 'store', 'calc', 'ui', 'train', 'editor', 'diary', 'lifts', 'body', 'settings'].map(f => `js/${f}.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));

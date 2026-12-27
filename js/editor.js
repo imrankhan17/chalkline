@@ -43,17 +43,18 @@ export const openPlan = t => openEditor(structuredClone({ ...t, at: 0 }), 'plan'
 function openEditor(m, mode) {
   const live = mode === 'live', plan = mode === 'plan';
   let cell = null, text = '', fresh = true, dirty = false, timer;
-  const rail = h('div', { class: 'rail', role: 'group', 'aria-label': 'Lifts in this session' }), panel = h('div', { class: 'panel' }), rest = h('div', { class: 'rest', hidden: true }), pad = h('div', { class: 'keys', hidden: true });
+  const rail = h('div', { class: 'rail', role: 'group', 'aria-label': 'Lifts in this session' }), orderBtn = iconBtn('order', 'Change order', orderSheet), panel = h('div', { class: 'panel' }), rest = h('div', { class: 'rest', hidden: true }), pad = h('div', { class: 'keys', hidden: true });
   const clockEl = h('span', { class: 'elapsed' }), title = h('button', { type: 'button', class: 'ename', onclick: () => ask('Name', m.name, v => { m.name = v; touch(); title.textContent = v; }) }, m.name);
   const leave = () => { if (!live && dirty) confirm('Leave without saving?', 'Your changes here will be lost.', 'Leave', () => me.close()); else me.close(); };
   const node = h('div', { class: 'pagein editor' },
     h('header', { class: 'ehead' }, iconBtn(live ? 'down' : 'back', live ? 'Minimise session' : 'Back', leave), h('div', { class: 'etitle' }, title, clockEl),
       btn(live ? 'Finish' : 'Save', live ? finish : keep, 'main small')),
-    rail, h('div', { class: 'escroll' }, panel), rest, pad);
+    h('div', { class: 'railrow' }, rail, orderBtn), h('div', { class: 'escroll' }, panel), rest, pad);
   const touch = () => { dirty = true; if (live) save('live'); };
   const it = () => m.items[m.at];
   const count = i => i.sets.filter(s => s.done).length;
   function drawRail() {
+    orderBtn.hidden = m.items.length < 2;
     rail.replaceChildren(...m.items.map((i, k) => {
       const all = live && i.sets.length && count(i) === i.sets.length;
       return h('button', { type: 'button', class: `chip${all ? ' full' : ''}`, 'aria-current': k === m.at ? 'true' : null, onclick: () => goto(k) }, h('span', {}, C.lift(i.ex).name), h('small', {}, live ? `${count(i)}/${i.sets.length}` : `${i.sets.length}`));
@@ -95,8 +96,42 @@ function openEditor(m, mode) {
       ['Rest time', () => restSheet(i.rest ?? L.rest ?? db.settings.rest, v => { i.rest = v; touch(); draw(); })],
       L.kind === 'weight' && ['Add warm-up sets', () => { const top = i.sets.find(s => s.t !== 'w')?.w || 0; if (!top) return toast('Enter a working weight first.'); i.sets = [...[[.5, 8], [.7, 5], [.85, 3]].map(([p, r]) => ({ t: 'w', w: Math.round(top * p / 2.5) * 2.5, r, ...(live && { done: false }) })), ...i.sets.filter(s => s.t !== 'w' || s.done)]; touch(); draw(); }],
       ['Swap for another lift', () => pickLift(id => { const nu = newItem(id); if (live) nu.sets.forEach(s => { s.done = false; }); m.items[at] = nu; touch(); draw(); })],
+      m.items.length > 1 && ['Change order', orderSheet],
       at > 0 && ['Move earlier', () => move(-1)], at < m.items.length - 1 && ['Move later', () => move(1)],
       ['Remove from session', () => { m.items.splice(at, 1); m.at = Math.max(0, Math.min(at, m.items.length - 1)); touch(); draw(); }, 'bad']]);
+  }
+  /** Drag a handle to reorder; arrow keys on a handle do the same. Changes apply as each lift is dropped. */
+  function orderSheet() {
+    closePad(); const cur = it(), list = h('ol', { class: 'order' });
+    const place = (row, from, to) => {
+      if (to === from) return;
+      list.insertBefore(row, list.children[to > from ? to + 1 : to] || null);
+      m.items.splice(to, 0, m.items.splice(from, 1)[0]); m.at = m.items.indexOf(cur); touch(); draw();
+    };
+    function grab(e, row) {
+      if (e.button || list.classList.contains('moving')) return; e.preventDefault();
+      const grip = e.currentTarget, rows = [...list.children], from = rows.indexOf(row), box = list.closest('.sheetin'), y0 = e.clientY, s0 = box.scrollTop, stop = new AbortController();
+      const tops = rows.map(r => r.offsetTop), size = rows.map(r => r.offsetHeight), last = rows.length - 1, step = size[from] + 6; let to = from, y = y0, raf;
+      const lay = () => {
+        const dy = Math.max(tops[0] - tops[from], Math.min(tops[last] + size[last] - tops[from] - size[from], y - y0 + box.scrollTop - s0)), a = tops[from] + dy, b = a + size[from];
+        to = rows.filter((_, i) => i !== from && (i < from ? a : b) > tops[i] + size[i] / 2).length;
+        rows.forEach((r, i) => { const by = i === from ? dy : i > from && i <= to ? -step : i < from && i >= to ? step : 0; r.style.transform = by ? `translateY(${by}px)` : ''; });
+      };
+      const edge = () => { const r = box.getBoundingClientRect(), v = Math.abs(y - y0) < 8 ? 0 : y < r.top + 60 ? -7 : y > r.bottom - 60 ? 7 : 0; if (v) { box.scrollTop += v; lay(); } raf = requestAnimationFrame(edge); };
+      const end = ev => { if (ev.pointerId !== e.pointerId) return; stop.abort(); cancelAnimationFrame(raf); list.classList.remove('moving'); row.classList.remove('held'); rows.forEach(r => { r.style.transform = ''; }); if (ev.type === 'pointerup') place(row, from, to); };
+      grip.setPointerCapture(e.pointerId); list.classList.add('moving'); row.classList.add('held'); raf = requestAnimationFrame(edge);
+      grip.addEventListener('pointermove', ev => { if (ev.pointerId === e.pointerId) { y = ev.clientY; lay(); } }, { signal: stop.signal });
+      for (const t of ['pointerup', 'pointercancel']) grip.addEventListener(t, end, { signal: stop.signal });
+    }
+    m.items.forEach(i => {
+      const name = C.lift(i.ex).name, row = h('li', {}, h('span', { class: 'rt' }, h('b', {}, name), h('small', {}, `${i.sets.length} ${i.sets.length === 1 ? 'set' : 'sets'}`)));
+      row.append(h('button', { type: 'button', class: 'grip', 'aria-label': `Move ${name}. Drag, or use the up and down arrow keys`, onpointerdown: e => grab(e, row), onkeydown: e => {
+        const d = { ArrowUp: -1, ArrowDown: 1 }[e.key], from = [...list.children].indexOf(row), to = from + d; if (!d) return; e.preventDefault();
+        if (to < 0 || to >= list.children.length) return; place(row, from, to); e.currentTarget.focus(); toast(`${name} is now ${to + 1} of ${list.children.length}`);
+      } }, icon('grip')));
+      list.append(row);
+    });
+    const s = sheet('Change order', [h('p', { class: 'soft' }, 'Drag the handles.'), list, h('div', { class: 'stackbtn sticky' }, btn('Done', () => s.close(), 'main'))]);
   }
   function setMenu(si) { const i = it(), s = i.sets[si]; closePad(); menu(`Set ${si + 1}`, [...Object.entries(C.TYPES).map(([t, name]) => [`${name}${s.t === t ? ' (now)' : ''}`, () => { s.t = t; touch(); draw(); }]), ['Remove this set', () => { i.sets.splice(si, 1); touch(); draw(); }, 'bad']]); }
   function tick(si) {
