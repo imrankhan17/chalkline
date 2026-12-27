@@ -30,7 +30,6 @@ export function ago(s) {
   const d = Math.round((a - b) / 864e5);
   return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 14 ? `${d} days ago` : d < 60 ? `${Math.round(d / 7)} weeks ago` : d < 700 ? `${Math.round(d / 30.4)} months ago` : `${Math.floor(d / 365)} years ago`;
 }
-export const monday = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
 export const say = (id, s) => words(id, s).replaceAll(' ', '\u00a0');
 function words(id, s) {
   const k = lift(id).kind;

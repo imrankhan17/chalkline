@@ -1,5 +1,5 @@
 // Everything lives in IndexedDB on this device. Nothing is ever sent anywhere.
-const DEFAULTS = { rest: 120, goal: 4, awake: true, sound: true, prev: 'plan' };
+const DEFAULTS = { rest: 120, awake: true, sound: true, prev: 'plan' };
 export const db = { exercises: [], groups: [], templates: [], workouts: [], body: [], settings: { ...DEFAULTS }, live: null };
 const KV = ['exercises', 'groups', 'templates', 'body', 'settings', 'live'];
 let idb, onError = () => {}, onChange = () => {};
